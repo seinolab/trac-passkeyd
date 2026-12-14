@@ -1,0 +1,71 @@
+name: Build RPM
+
+on:
+  push:
+    tags:
+      - '[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    container:
+      image: fedora:45
+
+    steps:
+      - name: Install build tools
+        run: |
+          dnf install -y \
+            git \
+            tar \
+            gzip \
+            rpm-build \
+            dnf5-plugins \
+            python3-devel \
+            pyproject-rpm-macros
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Prepare source archive
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+          NAME=$(rpmspec -q --srpm --qf '%{NAME}' trac-passkeyd.spec)
+          VERSION=$(rpmspec -q --srpm --qf '%{VERSION}' trac-passkeyd.spec)
+
+          mkdir -p ~/rpmbuild/SOURCES
+
+          git archive \
+            --format=tar.gz \
+            --prefix="${NAME}-${VERSION}/" \
+            HEAD > ~/rpmbuild/SOURCES/${NAME}-${VERSION}.tar.gz
+
+      - name: Install build dependencies
+        run: |
+          dnf builddep -y trac-passkeyd.spec
+
+      - name: Build RPM
+        run: |
+          rpmbuild -ba trac-passkeyd.spec
+
+          mkdir -p dist
+          cp ~/rpmbuild/RPMS/noarch/*.rpm dist/
+          cp ~/rpmbuild/SRPMS/*.src.rpm dist/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: trac-passkeyd-fedora45
+          path: dist/*.rpm
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.rpm
+          generate_release_notes: true

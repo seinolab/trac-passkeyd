@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trac-passkeyd"
+version = "1.6"
+description = "Passkey authentication plugin for Trac using passkeyd"
+dependencies = ["Trac"]
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+
+[project.entry-points."trac.plugins"]
+passkeyd = "trac_passkeyd"
+
+[tool.setuptools.package-data]
+trac_passkeyd = ["htdocs/*.js"]
